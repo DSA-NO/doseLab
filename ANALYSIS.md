@@ -16,6 +16,7 @@ The full path is printed at run end as `Output path:`. The filename is composed 
 - `.root` (extension)
 
 Output is organized by UTC timestamp to prevent overwrites even when running concurrently or repeatedly.
+Set `LAB_OUTPUT_DIR` to change the parent directory; a relative path is resolved from the application's startup directory. If the build's source directory no longer exists, the default is `output/` in the startup directory. Generated results are Git-ignored and are not automatically deleted. Production, Fano and calibration scripts also update their collected copies.
 
 ## Quick Data Inspection with Python and Uproot
 
@@ -98,7 +99,7 @@ Standard metadata for all runs, one row per worker (or one row in sequential mod
 | `EMModel` | string | EM physics model used (`option4`, `livermore`, `penelope`) |
 | `RadioactiveDecay` | string | Decay physics status (`on` or `off`) |
 | `Events` | int | Number of events processed by this worker |
-| `ThreadId` | int | Worker thread ID (0 in sequential mode) |
+| `ThreadId` | int | Geant4 scoring thread ID |
 | `Geant4Version` | string | Geant4 version string |
 | `RandomEngine` | string | Random number engine name |
 | `RandomState` | string | Serialized RNG state at run start |
@@ -112,7 +113,7 @@ Statistical summary of cavity scores, one row per worker:
 | `ThreadId` | int | Worker thread ID |
 | `Region` | int | Scoring region |
 | `Quantity` | string | Score type (`Dose`, `Edep`, or `TrackL`) |
-| `Events` | long | Number of events |
+| `Events` | int | Number of events |
 | `Mean` | double | Mean score |
 | `M2` | double | Sum of squared deviations (for std dev calculation) |
 | `StdDev` | double | Sample standard deviation |
@@ -185,6 +186,15 @@ for start in range(0, num_entries, 1000):
     doses = scores["Dose"].array(entry_start=start, entry_stop=stop, library="np")
     # process batch
 ```
+
+
+## Statistical interpretation
+
+Each `score_statistics` row describes one quantity (`Dose`, `Edep`, or charged `TrackL`) per worker, or the whole run in sequential mode. `Region` is -1 for the cavity; columns are `ThreadId`, `Region`, `Quantity`, `Events`, `Mean`, `M2`, `StdDev`, and `StdErr`. Every event is included, including zero scores. `M2` is the sum of squared deviations from the mean; `StdDev = sqrt(M2/(Events-1))` is the sample standard deviation and `StdErr = StdDev/sqrt(Events)` estimates the uncertainty of the per-event mean for independent events. For fewer than two events, `StdDev` and `StdErr` are NaN. Scores use Geant4 internal units; `M2` uses their squares.
+
+For MT output, do not average worker standard deviations or errors. For each quantity, combine worker counts, means, and M2 using `N = sum(n_i)`, `mean = sum(n_i*mean_i)/N`, and `M2 = sum(M2_i + n_i*(mean_i-mean)^2)`, ignoring empty workers. Then calculate the run-level standard deviation and standard error as above. The console also prints the combined statistics. These are statistical uncertainties only, not systematic uncertainties or validation of the physics model.
+
+`RandomState` records Geant4's serialized engine state at the beginning of each sequential run or MT worker run; it does not change seed selection. It is not a per-event seed log, and worker states do not by themselves guarantee exact replay of a multithreaded run. Run configuration, Geant4/CLHEP versions, thread count, and event scheduling can also affect reproducibility.
 
 ## See Also
 
