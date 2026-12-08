@@ -351,6 +351,16 @@ Namespace contract:
 - output metadata commands stay under `/.../output/*`
 - scenario/preset commands stay under `/.../scenario/*`
 
+Macro naming conventions:
+
+- **`run-*.mac`** (batch entry points): Direct simulation runs executable via `./scripts/run-micromamba.sh run -b run-*.mac`. These macros set output metadata, call scenario/orchestrator macros to configure the detector/setup, then call `/run/initialize`, load source/field presets, and execute `/run/beamOn`. They are designed for reproducible standalone execution. Examples: `run-simple.mac`, `run-full.mac`, `run-ref-10x10-d5cm-6mv-farmer.mac`.
+
+- **`vis-*.mac`** (visualization entry points): Interactive visualization runs executable via `./scripts/run-micromamba.sh run -v vis-*.mac`. These macros are identical to `run-*.mac` equivalents but include `/vis/open OGL` and reduced event counts for responsiveness. Examples: `vis.mac`, `vis-ref-10x10-d5cm-6mv-farmer.mac`.
+
+- **Scenario/orchestrator macros** (e.g., `cavity-farmer.mac`, `fano-base.mac`, `depth-ref-5cm-center.mac`): These set detector configuration, geometry presets, or shared orchestration logic. They are not meant to be called directly by users, but rather composed into `run-*.mac` or `vis-*.mac` entry points that set metadata and control the full simulation lifecycle. These macros set up prerequisites but do not call `/run/initialize` or `/run/beamOn` themselves.
+
+- **`source-*.mac`** (source presets): Particle identity, energy, and spectrum definitions. These macros never call `/run/initialize` or `/run/beamOn`; they are composed into run macros. Examples: `source-co60.mac`, `source-6mv.mac`, `source-10mv.mac`, `source-cs137.mac`.
+
 Source composition contract:
 
 - run macros compose source via `/control/execute source-<preset>.mac`
